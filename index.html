@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Respond Defend Secure 2013 — Exhibit Booth Reservation</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ============================================================
+  // STEP 1 OF 4: Replace these with your Firebase project values
+  // ============================================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyCuNkNahosT7au-I2cYGky2wJbj695z0pY",
+    authDomain: "aibexhibitpro.firebaseapp.com",
+    projectId: "aibexhibitpro",
+    storageBucket: "aibexhibitpro.firebasestorage.app",
+    messagingSenderId: "156426828620",
+    appId: "1:156426828620:web:cc2b2b9e6b1deb400d6de9"
+  };
+
+  try {
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const boothsRef = collection(db, "rds2013booths");
+    onSnapshot(boothsRef, (snapshot) => {
+      snapshot.docChanges().forEach((change) => {
+        const data = change.doc.data();
+        const boothNum = change.doc.id;
+        if (change.type === "added" || change.type === "modified") {
+          markBoothSold(boothNum, data.company);
+          addToSidebar(boothNum, data.company);
+        }
+      });
+      updateSoldCount();
+    });
+
+    window.saveBoothToFirebase = async (boothNum, contractData) => {
+      await setDoc(doc(db, "rds2013booths", String(boothNum)), {
+        boothNumber: boothNum,
+        company: contractData.company,
+        contact: contractData.contact,
+        phone: contractData.phone,
+        email: contractData.email,
+        signature: contractData.signature,
+        timestamp: new Date().toISOString(),
+      });
+    };
+  } catch(e) {
+    console.warn("Firebase not configured yet:", e.message);
+    window.saveBoothToFirebase = async () => { console.log("Firebase placeholder — not saving"); };
+  }
+</script>
+
+<!-- EmailJS -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>
+  // ============================================================
+  // STEP 2 OF 4: Replace with your EmailJS public key
+  // ============================================================
+  try {
+    emailjs.init("EyWTsiF3VuE4OfhpI");
+  } catch(e) { console.warn("EmailJS not configured yet"); }
+
+  window.sendContractEmail = async (data) => {
+    const SERVICE_ID = "service_i3d5ryk";
+    const TEMPLATE_ID = "template_orxcxte";
+
+    const params = {
+      to_email: data.email,
+      bcc_email: "joeury@gmail.com",
+      booth_number: data.boothNum,
+      company_name: data.company,
+      contact_name: data.contact,
+      phone: data.phone,
+      email: data.email,
+      address: data.address,
+      city_state_zip: data.cityStateZip,
+      marketing_contact: data.marketingContact,
+      marketing_email: data.marketingEmail,
+      corner_booth: data.cornerBooth ? "Yes (+$150)" : "No",
+      total_fee: data.cornerBooth ? "$2,145" : "$1,995",
+      signature: data.signature,
+      timestamp: new Date().toLocaleString(),
+    };
+    return emailjs.send(SERVICE_ID, TEMPLATE_ID, params);
+  };
+</script>
+
+<style>
+  :root {
+    --red: #C8102E;
+    --dark-red: #8B0C1F;
+    --black: #111111;
+    --charcoal: #2C2C2C;
+    --steel: #3D4F60;
+    --mid: #555555;
+    --light: #333333;
+    --white: #FFFFFF;
+    --bg: #F0F0F0;
+    --bg-card: #E4E4E4;
+    --border: #CCCCCC;
+    --text: #1A1A1A;
+    --sold: #9CA3AF;
+    --sold-text: #6B7280;
+    --available: #1E3A5F;
+    --available-hover: #C8102E;
+    --gold: #A07800;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--charcoal);
+    border-bottom: 3px solid var(--red);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .header-logo {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+
+  .logo-respond { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; color: var(--white); letter-spacing: 3px; }
+  .logo-defend  { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; color: var(--red); letter-spacing: 3px; padding-left: 12px; }
+  .logo-secure  { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; color: #DDDDDD; letter-spacing: 3px; padding-left: 24px; }
+  .logo-tagline { font-size: 11px; color: #AAAAAA; letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+
+  .header-info { text-align: center; }
+  .header-info .venue { font-family: 'Oswald', sans-serif; font-size: 15px; font-weight: 500; color: #DDDDDD; letter-spacing: 1px; }
+  .header-info .dates { font-size: 12px; color: #AAAAAA; margin-top: 2px; }
+
+  .header-stats {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-line { font-size: 12px; color: #AAAAAA; }
+  .stat-num { font-family: 'Oswald', sans-serif; font-size: 20px; font-weight: 600; color: var(--red); }
+
+  /* LAYOUT */
+  .app-body {
+    display: flex;
+    height: calc(100vh - 80px);
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: #DCDCDC;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--steel);
+  }
+  .sidebar-header h3 { font-family: 'Oswald', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--white); }
+
+  .sidebar-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+  .sidebar-list::-webkit-scrollbar { width: 4px; }
+  .sidebar-list::-webkit-scrollbar-track { background: #DCDCDC; }
+  .sidebar-list::-webkit-scrollbar-thumb { background: #AAAAAA; border-radius: 2px; }
+
+  .sidebar-item {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    animation: fadeIn 0.3s ease;
+  }
+  .sidebar-booth { font-family: 'Oswald', sans-serif; font-size: 11px; color: var(--red); letter-spacing: 1px; }
+  .sidebar-company { font-size: 12px; color: var(--text); font-weight: 600; line-height: 1.3; margin-top: 1px; }
+
+  .sidebar-empty {
+    padding: 20px 16px;
+    font-size: 12px;
+    color: var(--mid);
+    font-style: italic;
+    text-align: center;
+  }
+
+  /* LEGEND */
+  .legend {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #DCDCDC;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mid); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+  .legend-dot.available { background: var(--available); border: 1px solid #4a7ab5; }
+  .legend-dot.sold { background: var(--sold); }
+
+  /* FLOOR PLAN AREA */
+  .floor-wrapper {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    background: var(--bg);
+  }
+  .floor-wrapper::-webkit-scrollbar { width: 6px; height: 6px; }
+  .floor-wrapper::-webkit-scrollbar-track { background: var(--bg); }
+  .floor-wrapper::-webkit-scrollbar-thumb { background: #AAAAAA; border-radius: 3px; }
+
+  .floor-container {
+    min-width: 900px;
+    background: #E8E8E8;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    position: relative;
+  }
+
+  .floor-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--mid);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  /* FLOOR GRID */
+  .floor-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+  }
+
+  .floor-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .row-label {
+    font-family: 'Oswald', sans-serif;
+    font-size: 10px;
+    color: var(--mid);
+    width: 30px;
+    text-align: right;
+    padding-right: 6px;
+    letter-spacing: 1px;
+  }
+
+  /* BOOTH */
+  .booth {
+    width: 52px;
+    height: 44px;
+    background: var(--available);
+    border: 1px solid #4a7ab5;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .booth:hover:not(.sold) {
+    background: var(--available-hover);
+    border-color: var(--red);
+    transform: scale(1.05);
+    z-index: 10;
+    box-shadow: 0 0 12px rgba(200,16,46,0.5);
+  }
+
+  .booth.sold {
+    background: var(--sold);
+    border-color: #4B5563;
+    cursor: not-allowed;
+  }
+
+  .booth-num {
+    font-family: 'Oswald', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--white);
+    line-height: 1;
+  }
+
+  .booth.sold .booth-num { color: var(--sold-text); }
+
+  .booth-company-tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--charcoal);
+    border: 1px solid var(--red);
+    color: var(--white);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  .booth.sold:hover .booth-company-tip { display: block; }
+
+  /* AREA LABELS */
+  .area-label {
+    background: #D4D4D4;
+    border: 1px dashed #AAAAAA;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+  }
+  .area-label span {
+    font-family: 'Oswald', sans-serif;
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #555;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  /* SPECIAL AREAS */
+  .area-networking { background: #C8D8E8; border-color: #8AAAC8; }
+  .area-networking span { color: #2A5080; }
+  .area-restroom { background: #D8D8D8; border-color: #AAAAAA; }
+  .area-restroom span { color: #666; }
+  .area-workshops { background: #C8D8C0; border-color: #88A880; }
+  .area-workshops span { color: #2A5020; font-size: 10px; }
+  .area-lounge { background: #E0D0B8; border-color: #C0A878; }
+  .area-lounge span { color: #5A3800; }
+  .area-storage { background: #D8C8C8; border-color: #B89090; }
+  .area-storage span { color: #5A2020; }
+  .area-entrance { background: #C8C8E0; border-color: #8888C0; }
+  .area-entrance span { color: #2A2A6A; }
+
+  .aisle-label {
+    font-family: 'Oswald', sans-serif;
+    font-size: 9px;
+    color: #AAAAAA;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 2px;
+  }
+
+  /* MODAL OVERLAY */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--red);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: slideUp 0.25s ease;
+  }
+  .modal::-webkit-scrollbar { width: 4px; }
+  .modal::-webkit-scrollbar-thumb { background: #AAAAAA; }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: #F8F8F8;
+  }
+
+  .modal-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+  .modal-subtitle { font-size: 12px; color: var(--mid); margin-top: 3px; }
+  .modal-booth-badge {
+    background: var(--red);
+    color: var(--white);
+    font-family: 'Oswald', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .modal-body { padding: 20px 24px; }
+
+  .contract-intro {
+    background: #F0F4F8;
+    border-left: 3px solid var(--red);
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    font-size: 12px;
+    color: var(--mid);
+    line-height: 1.6;
+  }
+
+  /* PRICING BOX */
+  .pricing-box {
+    background: #F8F8F8;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .pricing-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--mid);
+    margin-bottom: 10px;
+  }
+  .pricing-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .pricing-row:last-child { border-bottom: none; }
+  .pricing-label { color: var(--text); }
+  .pricing-amount { font-family: 'Oswald', sans-serif; font-weight: 600; color: var(--gold); }
+  .pricing-total { font-size: 16px; color: var(--text); }
+  .pricing-total .pricing-amount { color: var(--red); font-size: 18px; }
+
+  .corner-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0 4px;
+  }
+  .corner-check-row input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--red); }
+  .corner-check-row label { font-size: 13px; color: var(--text); cursor: pointer; }
+
+  /* FORM */
+  .form-section-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--mid);
+    margin: 20px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .form-grid.full { grid-template-columns: 1fr; }
+  .form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group.span2 { grid-column: span 2; }
+
+  .form-group label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--mid);
+  }
+
+  .form-group input, .form-group select {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--red); }
+  .form-group input::placeholder { color: #AAAAAA; }
+
+  /* RULES */
+  .rules-box {
+    background: #F8F8F8;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 14px 16px;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-top: 8px;
+  }
+  .rules-box::-webkit-scrollbar { width: 4px; }
+  .rules-box::-webkit-scrollbar-thumb { background: #AAAAAA; }
+
+  .rule-item {
+    font-size: 11px;
+    color: #555;
+    line-height: 1.6;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .rule-item:last-child { border-bottom: none; }
+  .rule-num { color: var(--red); font-weight: 600; margin-right: 4px; }
+
+  /* SIGNATURE */
+  .sig-area {
+    background: #F8F8F8;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-top: 8px;
+  }
+  .sig-area input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #AAAAAA;
+    color: var(--text);
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 14px;
+    padding: 6px 0;
+    outline: none;
+    font-style: italic;
+  }
+  .sig-area input:focus { border-bottom-color: var(--red); }
+  .sig-note { font-size: 10px; color: var(--mid); margin-top: 6px; }
+
+  /* SUBMIT */
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: flex-end;
+    background: #F8F8F8;
+  }
+
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid #444;
+    color: var(--mid);
+    font-family: 'Oswald', sans-serif;
+    font-size: 13px;
+    letter-spacing: 1px;
+    padding: 10px 20px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-cancel:hover { border-color: var(--mid); color: var(--light); }
+
+  .btn-submit {
+    background: var(--red);
+    border: none;
+    color: var(--white);
+    font-family: 'Oswald', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 28px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-submit:hover:not(:disabled) { background: var(--dark-red); }
+  .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .submit-msg { font-size: 12px; color: var(--mid); }
+
+  /* SUCCESS */
+  .success-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 1001;
+    align-items: center;
+    justify-content: center;
+  }
+  .success-overlay.active { display: flex; }
+
+  .success-box {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--red);
+    border-radius: 4px;
+    padding: 40px;
+    text-align: center;
+    max-width: 420px;
+    animation: slideUp 0.3s ease;
+  }
+  .success-icon { font-size: 48px; margin-bottom: 16px; }
+  .success-title {
+    font-family: 'Oswald', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+  .success-booth {
+    font-family: 'Oswald', sans-serif;
+    font-size: 16px;
+    color: var(--red);
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+  }
+  .success-body { font-size: 13px; color: var(--mid); line-height: 1.7; }
+  .btn-close-success {
+    background: var(--red);
+    border: none;
+    color: var(--white);
+    font-family: 'Oswald', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    border-radius: 3px;
+    cursor: pointer;
+    margin-top: 24px;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid.three { grid-template-columns: 1fr 1fr; }
+    .form-group.span2 { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-logo">
+    <div>
+      <div class="logo-respond">RESPOND</div>
+      <div class="logo-defend">DEFEND</div>
+      <div class="logo-secure">SECURE</div>
+    </div>
+    <div class="logo-tagline">Training · Networking · Expo</div>
+  </div>
+  <div class="header-info">
+    <div class="venue">Freedom Financial Services Expo Center</div>
+    <div class="dates">September 4–5, 2013 &nbsp;|&nbsp; Colorado Springs, CO</div>
+  </div>
+  <div class="header-stats">
+    <div class="stat-line">Booths Available</div>
+    <div class="stat-num" id="availCount">114</div>
+    <div class="stat-line">of 114 total</div>
+  </div>
+</div>
+
+<!-- BODY -->
+<div class="app-body">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header"><h3>Reserved Exhibitors</h3></div>
+    <div class="sidebar-list" id="sidebarList">
+      <div class="sidebar-empty" id="sidebarEmpty">No reservations yet.<br>Click a booth to begin.</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot available"></div><span>Available</span></div>
+      <div class="legend-item"><div class="legend-dot sold"></div><span>Reserved</span></div>
+    </div>
+  </div>
+
+  <!-- FLOOR PLAN -->
+  <div class="floor-wrapper">
+    <div class="floor-container">
+      <div class="floor-title">Exhibit Hall Floor Plan — 114 Booths (10' × 10')</div>
+      <div id="floorPlan"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CONTRACT MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">EXHIBITOR CONTRACT</div>
+        <div class="modal-subtitle">Respond Defend Secure · Colorado Springs, CO · Sept 4–5, 2013</div>
+      </div>
+      <div class="modal-booth-badge" id="modalBoothLabel">Booth #000</div>
+    </div>
+
+    <div class="modal-body">
+
+      <div class="contract-intro">
+        Complete the form below to reserve your booth. Payment is due within <strong>10 days</strong> of submitting this contract. Booths are assigned on a first-paid, first-served basis. A confirmation will be sent to your email and to show management.
+      </div>
+
+      <!-- PRICING -->
+      <div class="pricing-box">
+        <div class="pricing-title">Exhibit Space Pricing</div>
+        <div class="pricing-row">
+          <span class="pricing-label">Standard 10' × 10' Booth</span>
+          <span class="pricing-amount">$1,995</span>
+        </div>
+        <div class="corner-check-row">
+          <input type="checkbox" id="cornerCheck" onchange="updateTotal()">
+          <label for="cornerCheck">Corner booth space (+$150)</label>
+        </div>
+        <div class="pricing-row pricing-total">
+          <span class="pricing-label"><strong>Total Due</strong></span>
+          <span class="pricing-amount" id="totalDisplay">$1,995</span>
+        </div>
+        <div style="font-size:11px; color:#555; margin-top:8px;">Each booth includes 2 complimentary exhibitor badges. Booth furniture, electricity, and internet must be ordered through the official show decorator.</div>
+      </div>
+
+      <!-- ORGANIZATION INFO -->
+      <div class="form-section-title">Organization Information</div>
+      <div class="form-grid full">
+        <div class="form-group">
+          <label>Organization Name (as it should appear on booth sign — max 40 characters)</label>
+          <input type="text" id="f_company" maxlength="40" placeholder="Your company name">
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:12px;">
+        <div class="form-group">
+          <label>Point of Contact</label>
+          <input type="text" id="f_contact" placeholder="Full name">
+        </div>
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" id="f_title" placeholder="Title">
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:12px;">
+        <div class="form-group span2">
+          <label>Street Address</label>
+          <input type="text" id="f_address" placeholder="Street address">
+        </div>
+      </div>
+      <div class="form-grid three" style="margin-top:12px;">
+        <div class="form-group">
+          <label>City</label>
+          <input type="text" id="f_city" placeholder="City">
+        </div>
+        <div class="form-group">
+          <label>State</label>
+          <input type="text" id="f_state" placeholder="ST" maxlength="2">
+        </div>
+        <div class="form-group">
+          <label>Zip Code</label>
+          <input type="text" id="f_zip" placeholder="00000" maxlength="10">
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:12px;">
+        <div class="form-group">
+          <label>Telephone</label>
+          <input type="tel" id="f_phone" placeholder="(000) 000-0000">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="f_email" placeholder="email@company.com">
+        </div>
+      </div>
+
+      <!-- MARKETING CONTACT -->
+      <div class="form-section-title">Marketing / Advertising Contact</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="f_mktContact" placeholder="Marketing contact name">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="f_mktEmail" placeholder="marketing@company.com">
+        </div>
+      </div>
+
+      <!-- PAYMENT -->
+      <div class="form-section-title">Payment Method</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Payment Type</label>
+          <select id="f_payType">
+            <option value="">Select payment method</option>
+            <option>Check (payable to AIB Demo)</option>
+            <option>VISA</option>
+            <option>MasterCard</option>
+            <option>American Express</option>
+            <option>P.O. (Government Only)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Booth Preferences (1st, 2nd, 3rd choice)</label>
+          <input type="text" id="f_boothPref" placeholder="e.g. 301, 303, 305">
+        </div>
+      </div>
+
+      <!-- RULES -->
+      <div class="form-section-title">Rules & Regulations</div>
+      <div class="rules-box">
+        <div class="rule-item"><span class="rule-num">1.</span>Exhibit space allocated on first-paid, first-served basis. Priority determined by date of receipt with required payment.</div>
+        <div class="rule-item"><span class="rule-num">2.</span>Application must be accompanied by full fee. Payment due within 10 days of contract. 50% service charge on cancellations before April 1, 2013. No refunds after April 1, 2013.</div>
+        <div class="rule-item"><span class="rule-num">3.</span>Standard booth is 100 sq ft (10'×10'). All exhibits must fit within confines of assigned space without impeding traffic flow or infringing on other exhibitors.</div>
+        <div class="rule-item"><span class="rule-num">4.</span>All exhibitors subject to fire code regulations. All firearms, weapons, and ammunition must be inert.</div>
+        <div class="rule-item"><span class="rule-num">5.</span>Lodestar Group adheres to IAEE standards. Display fixtures over 4'0" within 10 lineal feet of adjoining exhibit must be confined to area at least 5'0" from aisle line.</div>
+        <div class="rule-item"><span class="rule-num">6.</span>Exhibitors must abide by installation and dismantling times and have at least one person staffing their booth during exhibition hours. No assignment, subletting, or sharing of space.</div>
+        <div class="rule-item"><span class="rule-num">7.</span>Show Management reserves the right to rearrange the final floor plan.</div>
+        <div class="rule-item"><span class="rule-num">8.</span>Space unclaimed by 12:00 noon September 3, 2013 may be resold or relocated by Show Management.</div>
+        <div class="rule-item"><span class="rule-num">9.</span>Any booth not set up by 8:00 a.m. September 4, 2013 will be force-built at exhibitor cost, or removed at discretion of show management.</div>
+        <div class="rule-item"><span class="rule-num">10.</span>Exhibitors agree to limit services/materials displayed to those purveyed by the exhibitor.</div>
+        <div class="rule-item"><span class="rule-num">11.</span>Exhibition fees cover only items described in the prospectus. Other booth furnishings must be contracted through official service contractor.</div>
+        <div class="rule-item"><span class="rule-num">12.</span>Show Management reserves the right to impose limitations on noise levels and any other objectionable method of operation.</div>
+        <div class="rule-item"><span class="rule-num">13.</span>Distribution of literature or samples shall be limited to the exhibitor's booth.</div>
+        <div class="rule-item"><span class="rule-num">14.</span>If Show Management is prevented from holding the exhibition for reasons beyond its control, it has the right to cancel with no further liability other than refund of space fee less proportionate exposition costs incurred.</div>
+        <div class="rule-item"><span class="rule-num">15.</span>Neither host facility management nor Show Management shall be liable for damage, loss, or destruction to exhibits by fire, theft, accident, or other causes. Exhibitor leases booth at sole risk.</div>
+        <div class="rule-item"><span class="rule-num">16.</span>Neither host facility management, Show Management, nor their agents will be accountable for accidents to exhibitors, their agents, or employees.</div>
+        <div class="rule-item"><span class="rule-num">17.</span>Show Management will provide security during closed hours. Exhibitors are responsible for security of their own exhibits and should secure valuables prior to leaving each day.</div>
+        <div class="rule-item"><span class="rule-num">18.</span>Exhibitor shall be liable for any damage to the building or fixtures caused by acts or omissions of the exhibitor.</div>
+        <div class="rule-item"><span class="rule-num">19.</span>Exhibitor assumes entire responsibility and agrees to protect, indemnify, defend and hold harmless Show Management and host facility against all claims arising out of exhibitor's installation, removal, occupancy, or use of exhibition premises.</div>
+        <div class="rule-item"><span class="rule-num">20.</span>Show Management does not maintain insurance covering exhibitor's property. Exhibitors are advised to obtain business interruption and property damage insurance.</div>
+        <div class="rule-item"><span class="rule-num">21.</span>No photography allowed without permission of booth staff and/or show manager.</div>
+        <div class="rule-item"><span class="rule-num">22.</span>No admittance to anyone under the age of 18 in the exhibit hall at any time.</div>
+        <div class="rule-item"><span class="rule-num">23.</span>All food and beverage in booths must be approved and contracted through show management as part of an event sponsorship or promotion program.</div>
+        <div class="rule-item"><span class="rule-num">24.</span>Only one company may occupy each booth purchased. Booth personnel badges limited to company/organization name as stated on original contract. Exhibitors in violation of booth sharing will be responsible for additional charges and may be asked to leave.</div>
+        <div class="rule-item"><span class="rule-num">25.</span>Any matters not specifically covered by preceding rules shall be subject solely to the decisions of Show Management. Rules may be amended at any time and all amendments shall be binding on exhibitors equally.</div>
+      </div>
+
+      <!-- SIGNATURE -->
+      <div class="form-section-title">Agreement & Authorized Signature</div>
+      <div style="font-size:12px; color:var(--mid); margin-bottom:10px; line-height:1.6;">
+        The undersigned agrees to abide by all exhibition rules and regulations set forth in this contract and the Exhibitor Services Kit, including any amendments put into effect by Show Management.
+      </div>
+      <div class="sig-area">
+        <input type="text" id="f_signature" placeholder="Type your full name as your authorized signature">
+        <div class="sig-note">By typing your name above, you are electronically signing this contract and agreeing to all terms and conditions.</div>
+      </div>
+
+    </div><!-- end modal-body -->
+
+    <div class="modal-footer">
+      <div class="submit-msg" id="submitMsg"></div>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-submit" id="submitBtn" onclick="submitContract()">Submit Contract & Reserve Booth</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS OVERLAY -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-box">
+    <div class="success-icon">✅</div>
+    <div class="success-title">BOOTH RESERVED!</div>
+    <div class="success-booth" id="successBoothLabel">Booth #000 Confirmed</div>
+    <div class="success-body">
+      Your exhibitor contract has been submitted successfully.<br>
+      A confirmation has been sent to your email and to show management.<br><br>
+      <strong>Payment is due within 10 days.</strong><br>
+      Questions? Contact <strong>joeury@gmail.com</strong>
+    </div>
+    <button class="btn-close-success" onclick="closeSuccess()">Done</button>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// BOOTH DATA — all 114 booths from the RDS Colorado floor plan
+// =====================================================================
+
+// Booth numbers extracted from the PDF floor plan
+const BOOTH_NUMBERS = [
+  // Row 600s (back row, left section)
+  601, 603, 605, 607,
+  604, 606,
+  611, 613, 615, 617, 619,
+  612, 614, 616, 618, 620,
+
+  // Row 500s
+  500, 502, 504, 506,
+  501, 503, 505, 507,
+  511, 513, 515, 517, 519,
+  512, 514, 516, 518, 520,
+
+  // Row 400s
+  400, 402, 404, 406,
+  401, 403, 405, 407, 408,
+  417, 419,
+  418, 420,
+  423, 425,
+  424, 426,
+
+  // Row 300s
+  300, 302, 304, 306,
+  301, 303, 305, 307,
+  311, 313, 315, 317, 319,
+  312, 314, 316, 318, 320,
+  323, 325,
+  324, 326,
+
+  // Row 200s
+  201, 203, 205,
+  202, 204, 206,
+  211, 213, 215, 217, 219,
+  212, 214, 216, 218, 220,
+  223, 225,
+
+  // Row 100s (right wall)
+  108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 128,
+  111, 113, 115, 117, 119,
+];
+
+// De-duplicate just in case
+const ALL_BOOTHS = [...new Set(BOOTH_NUMBERS)].sort((a,b) => a - b);
+
+let currentBooth = null;
+const soldBooths = {}; // boothNum -> company
+
+// =====================================================================
+// BUILD FLOOR PLAN
+// =====================================================================
+function buildFloor() {
+  const container = document.getElementById('floorPlan');
+  container.innerHTML = '';
+
+  // We'll build a visual grid that matches the PDF layout
+  // Structure: top aisle numbers, then rows of booths
+
+  const html = `
+    <div style="display:flex; gap:8px;">
+
+      <!-- LEFT ZONE: Workshops + 600/500 rows -->
+      <div style="display:flex; flex-direction:column; gap:4px;">
+
+        <!-- Workshops area -->
+        <div style="display:flex; gap:4px; margin-bottom:4px;">
+          <div class="area-label area-workshops" style="width:110px; height:80px;">
+            <span>WORKSHOPS<br>&amp; TRAINING<br>EVENTS</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            ${makeBoothPair(619, 620)}
+            ${makeBoothPair(617, 618)}
+            ${makeBoothPair(615, 616)}
+            ${makeBoothPair(613, 614)}
+            ${makeBoothPair(611, 612)}
+          </div>
+        </div>
+
+        <!-- 601-607 column + Exhibitor Lounge -->
+        <div style="display:flex; gap:4px;">
+          <div class="area-label area-lounge" style="width:80px; height:88px;">
+            <span>EXHIBITOR<br>LOUNGE</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            ${makeBooth(607)}
+            ${makeBooth(605)}
+            ${makeBooth(603)}
+            ${makeBooth(601)}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            ${makeBooth(606)}
+            ${makeBooth(604)}
+          </div>
+        </div>
+
+      </div>
+
+      <!-- AISLE SPACER -->
+      <div style="display:flex; flex-direction:column; justify-content:flex-end;">
+        <div class="aisle-label" style="writing-mode:vertical-rl; height:60px;">LOAD IN DOOR</div>
+      </div>
+
+      <!-- CENTER/MAIN ZONE -->
+      <div style="display:flex; flex-direction:column; gap:4px; flex:1;">
+
+        <!-- Top aisle indicators -->
+        <div style="display:flex; gap:4px; padding-left:4px; margin-bottom:2px;">
+          ${[12,11,10,9,8,7,6,5,'',3,2,1].map(n => `<div style="width:52px; text-align:center; font-family:'Oswald',sans-serif; font-size:10px; color:#444;">${n}</div>`).join('')}
+        </div>
+
+        <!-- Row: 526/425, 526/524, etc. - top double booths -->
+        <div style="display:flex; gap:4px;">
+          <div class="area-label area-networking" style="width:80px; height:44px;"><span>Networking<br>Break Area</span></div>
+          ${makeBoothPair(526,425)}
+          ${makeBoothPair(524,423)}
+          <div class="area-label area-networking" style="width:80px; height:44px;"><span>Networking<br>Break Area</span></div>
+          ${makeBoothPair(426,326)}
+          ${makeBoothPair(424,323)}
+          <div class="area-label area-networking" style="width:80px; height:44px;"><span>Networking<br>Break Area</span></div>
+          ${makeBoothPair(326,225)}
+          ${makeBoothPair(324,223)}
+          <div class="area-label area-networking" style="width:80px; height:44px;"><span>Networking<br>Break Area</span></div>
+        </div>
+
+        <!-- Middle rows: 520/419 etc. -->
+        <div style="display:flex; gap:4px;">
+          <div style="width:80px;"></div>
+          ${makeBoothPair(520,419)}
+          ${makeBoothPair(518,417)}
+          <div class="area-label area-networking" style="width:80px; height:88px; margin-top:0;"><span>Networking<br>and<br>Break Area</span></div>
+          ${makeBoothPair(420,319)}
+          ${makeBoothPair(418,317)}
+          <div style="width:80px;"></div>
+          ${makeBoothPair(320,219)}
+          ${makeBoothPair(318,217)}
+          <div style="width:80px;"></div>
+        </div>
+
+        <div style="display:flex; gap:4px;">
+          <div style="width:80px;"></div>
+          ${makeBoothPair(516,415)}
+          ${makeBoothPair(514,413)}
+          <div style="width:80px;"></div>
+          ${makeBoothPair(416,315)}
+          ${makeBoothPair(414,313)}
+          <div style="width:80px;"></div>
+          ${makeBoothPair(316,215)}
+          ${makeBoothPair(314,213)}
+          <div style="width:80px;"></div>
+        </div>
+
+        <!-- Lower rows: 500s, 400s, 300s, 200s -->
+        <div class="aisle-label" style="margin: 4px 0; text-align:center;">— — AISLE — —</div>
+
+        <div style="display:flex; gap:4px;">
+          <div style="width:80px;"></div>
+          ${makeBoothPair(506,407)}
+          ${makeBoothPair(504,405)}
+          ${makeBoothPair(502,408)}
+          ${makeBoothPair(500,401)}
+          <div class="area-label area-networking" style="width:80px; height:44px;"><span>Networking<br>Break Area</span></div>
+          ${makeBoothPair(406,307)}
+          ${makeBoothPair(404,305)}
+          ${makeBoothPair(402,303)}
+          ${makeBoothPair(400,301)}
+          <div style="width:80px;"></div>
+        </div>
+
+        <div style="display:flex; gap:4px; margin-top:4px;">
+          <div style="width:80px;"></div>
+          ${makeBoothPair(306,207)}
+          ${makeBooth(205)}
+          ${makeBooth(206)}
+          ${makeBooth(204)}
+          <div style="width:80px;"></div>
+          ${makeBoothPair(302,203)}
+          ${makeBoothPair(300,201)}
+          <div style="width:80px;"></div>
+        </div>
+
+        <!-- Bottom facilities -->
+        <div class="aisle-label" style="margin: 6px 0; text-align:center;">— — SHOW FLOOR — —</div>
+
+        <div style="display:flex; gap:12px; margin-top:4px;">
+          <div class="area-label area-restroom" style="width:80px; height:36px;"><span>RESTROOMS</span></div>
+          <div class="area-label" style="width:100px; height:36px; background:#151a10; border-color:#2a3a20;"><span style="color:#4a6a30;">CONCESSIONS</span></div>
+          <div class="area-label area-storage" style="width:120px; height:36px;"><span>EXHIBITOR STORAGE</span></div>
+          <div style="flex:1;"></div>
+          <div class="area-label area-entrance" style="width:100px; height:36px;"><span>SHOW ENTRANCE</span></div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT WALL: 100-series booths -->
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <div class="area-label area-storage" style="width:52px; height:80px;"><span>EXHIBITOR<br>STORAGE</span></div>
+        ${[128,126,124,122,120,118,116,114,112,110,108].map(n => makeBooth(n)).join('')}
+        <div class="area-label area-restroom" style="width:52px; height:36px;"><span>REST<br>ROOM</span></div>
+      </div>
+
+    </div>
+  `;
+
+  container.innerHTML = html;
+}
+
+function makeBooth(num) {
+  return `<div class="booth" id="booth-${num}" onclick="openModal(${num})">
+    <span class="booth-num">${num}</span>
+    <div class="booth-company-tip" id="tip-${num}"></div>
+  </div>`;
+}
+
+function makeBoothPair(top, bottom) {
+  return `<div style="display:flex; flex-direction:column; gap:4px;">
+    ${makeBooth(top)}
+    ${makeBooth(bottom)}
+  </div>`;
+}
+
+// =====================================================================
+// SOLD STATUS
+// =====================================================================
+function markBoothSold(boothNum, company) {
+  const el = document.getElementById('booth-' + boothNum);
+  if (el) {
+    el.classList.add('sold');
+    soldBooths[boothNum] = company;
+    const tip = document.getElementById('tip-' + boothNum);
+    if (tip) tip.textContent = company;
+  }
+}
+
+function addToSidebar(boothNum, company) {
+  const empty = document.getElementById('sidebarEmpty');
+  if (empty) empty.style.display = 'none';
+
+  const existing = document.getElementById('sidebar-item-' + boothNum);
+  if (existing) return;
+
+  const list = document.getElementById('sidebarList');
+  const item = document.createElement('div');
+  item.className = 'sidebar-item';
+  item.id = 'sidebar-item-' + boothNum;
+  item.innerHTML = `<div class="sidebar-booth">BOOTH ${boothNum}</div><div class="sidebar-company">${company}</div>`;
+  list.appendChild(item);
+}
+
+function updateSoldCount() {
+  const sold = document.querySelectorAll('.booth.sold').length;
+  document.getElementById('availCount').textContent = 114 - sold;
+}
+
+// =====================================================================
+// MODAL
+// =====================================================================
+function openModal(boothNum) {
+  const el = document.getElementById('booth-' + boothNum);
+  if (el && el.classList.contains('sold')) return;
+
+  currentBooth = boothNum;
+  document.getElementById('modalBoothLabel').textContent = 'Booth #' + boothNum;
+  document.getElementById('cornerCheck').checked = false;
+  updateTotal();
+  clearForm();
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  currentBooth = null;
+}
+
+function closeSuccess() {
+  document.getElementById('successOverlay').classList.remove('active');
+}
+
+function updateTotal() {
+  const corner = document.getElementById('cornerCheck').checked;
+  document.getElementById('totalDisplay').textContent = corner ? '$2,145' : '$1,995';
+}
+
+function clearForm() {
+  ['f_company','f_contact','f_title','f_address','f_city','f_state','f_zip',
+   'f_phone','f_email','f_mktContact','f_mktEmail','f_boothPref','f_payType','f_signature']
+  .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.getElementById('submitMsg').textContent = '';
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = false;
+  btn.textContent = 'Submit Contract & Reserve Booth';
+}
+
+// =====================================================================
+// SUBMIT
+// =====================================================================
+async function submitContract() {
+  const required = {
+    f_company: 'Organization Name',
+    f_contact: 'Point of Contact',
+    f_phone: 'Telephone',
+    f_email: 'Email',
+    f_signature: 'Authorized Signature',
+    f_payType: 'Payment Method'
+  };
+
+  for (const [id, label] of Object.entries(required)) {
+    const val = document.getElementById(id).value.trim();
+    if (!val) {
+      document.getElementById('submitMsg').textContent = `Please complete: ${label}`;
+      return;
+    }
+  }
+
+  const contractData = {
+    boothNum: currentBooth,
+    company: document.getElementById('f_company').value.trim(),
+    contact: document.getElementById('f_contact').value.trim(),
+    title: document.getElementById('f_title').value.trim(),
+    address: document.getElementById('f_address').value.trim(),
+    city: document.getElementById('f_city').value.trim(),
+    state: document.getElementById('f_state').value.trim(),
+    zip: document.getElementById('f_zip').value.trim(),
+    cityStateZip: `${document.getElementById('f_city').value.trim()}, ${document.getElementById('f_state').value.trim()} ${document.getElementById('f_zip').value.trim()}`,
+    phone: document.getElementById('f_phone').value.trim(),
+    email: document.getElementById('f_email').value.trim(),
+    marketingContact: document.getElementById('f_mktContact').value.trim(),
+    marketingEmail: document.getElementById('f_mktEmail').value.trim(),
+    payType: document.getElementById('f_payType').value,
+    boothPref: document.getElementById('f_boothPref').value.trim(),
+    cornerBooth: document.getElementById('cornerCheck').checked,
+    signature: document.getElementById('f_signature').value.trim(),
+  };
+
+  const btn = document.getElementById('submitBtn');
+  const msg = document.getElementById('submitMsg');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+  msg.textContent = 'Saving reservation...';
+
+  // Step 1: Save to Firebase
+  try {
+    await window.saveBoothToFirebase(currentBooth, contractData);
+  } catch(err) {
+    console.error('Firebase error:', err);
+    msg.textContent = 'Error saving reservation. Please try again or contact joeury@gmail.com';
+    btn.disabled = false;
+    btn.textContent = 'Submit Contract & Reserve Booth';
+    return;
+  }
+
+  // Step 2: Send email (non-blocking)
+  try {
+    msg.textContent = 'Sending confirmation email...';
+    await window.sendContractEmail(contractData);
+  } catch(err) {
+    console.error('EmailJS error:', err);
+    // Email failed but booth is saved — proceed to success
+  }
+
+  // Show success
+  document.getElementById('successBoothLabel').textContent = `Booth #${currentBooth} Reserved`;
+  document.getElementById('modalOverlay').classList.remove('active');
+  document.getElementById('successOverlay').classList.add('active');
+  markBoothSold(currentBooth, contractData.company);
+  addToSidebar(currentBooth, contractData.company);
+  updateSoldCount();
+}
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Build on load
+buildFloor();
+</script>
+</body>
+</html>
